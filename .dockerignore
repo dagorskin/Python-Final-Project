@@ -3,3 +3,8 @@
 !uv.lock
 !main.py
 !database.py
+!alembic.ini
+!models/
+!migrations/
+**/__pycache__/
+**/*.pyc

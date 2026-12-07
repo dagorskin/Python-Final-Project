@@ -12,7 +12,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
 COPY --from=builder /app/.venv /app/.venv
-COPY main.py database.py ./
+COPY main.py database.py alembic.ini ./
+COPY models/ ./models/
+COPY migrations/ ./migrations/
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
