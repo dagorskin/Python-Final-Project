@@ -1,11 +1,13 @@
 import os
+from collections.abc import AsyncIterator
 
+from fastapi import Request
 from sqlalchemy import URL
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 
-def create_database_engine() -> AsyncEngine:
-    url = URL.create(
+def get_database_url() -> URL:
+    return URL.create(
         "postgresql+psycopg",
         username=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
@@ -13,8 +15,16 @@ def create_database_engine() -> AsyncEngine:
         port=int(os.getenv("DB_PORT", "5432")),
         database=os.environ["DB_NAME"],
     )
+
+
+def create_database_engine() -> AsyncEngine:
     return create_async_engine(
-        url,
+        get_database_url(),
         pool_pre_ping=True,
         connect_args={"application_name": "learning-platform-api"},
     )
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.session_factory() as session:
+        yield session
