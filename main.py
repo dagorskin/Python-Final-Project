@@ -12,6 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import Request
 
 from auth.routes import router as auth_router
+from catalog.admin_courses import router as admin_courses_router
+from catalog.admin_quizzes import router as admin_quizzes_router
+from catalog.routes import router as catalog_router
 from database import create_database_engine, get_session
 
 
@@ -27,6 +30,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Final Project", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(admin_courses_router)
+app.include_router(admin_quizzes_router)
+app.include_router(catalog_router)
 
 
 @app.exception_handler(RequestValidationError)

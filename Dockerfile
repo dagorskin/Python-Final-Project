@@ -14,6 +14,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
 COPY --from=builder /app/.venv /app/.venv
 COPY main.py database.py alembic.ini ./
 COPY auth/ ./auth/
+COPY catalog/ ./catalog/
 COPY models/ ./models/
 COPY migrations/ ./migrations/
 USER 10001:10001
