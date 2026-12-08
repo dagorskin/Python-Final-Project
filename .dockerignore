@@ -4,6 +4,7 @@
 !main.py
 !database.py
 !alembic.ini
+!auth/
 !models/
 !migrations/
 **/__pycache__/
