@@ -5,6 +5,7 @@
 !database.py
 !alembic.ini
 !auth/
+!catalog/
 !models/
 !migrations/
 **/__pycache__/
