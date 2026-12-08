@@ -63,3 +63,7 @@ class LessonView(LessonSummary):
 
 class CourseOutline(CourseView):
     lessons: list[LessonSummary]
+
+
+class EnrollmentView(BaseModel):
+    course_id: int

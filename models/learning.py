@@ -101,6 +101,10 @@ class QuizAttempt(Base):
             and self.correct_count * 100 >= self.question_count * 70
         )
 
+    @property
+    def score_percent(self) -> float:
+        return round(self.correct_count * 100 / self.question_count, 2)
+
 
 class AttemptAnswer(Base):
     __tablename__ = "attempt_answers"

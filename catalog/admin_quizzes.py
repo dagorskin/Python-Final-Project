@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -14,14 +16,16 @@ router = APIRouter(
 )
 
 
-async def load_quiz(db: Db, quiz_id: int, *, lock: bool = False) -> Quiz:
+async def load_quiz(
+    db: Db, quiz_id: int, *, lock: Literal["share", "update"] | None = None
+) -> Quiz:
     query = (
         select(Quiz)
         .where(Quiz.id == quiz_id)
         .options(selectinload(Quiz.questions).selectinload(Question.options))
     )
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update(read=lock == "share")
     quiz = await db.scalar(query)
     if quiz is None:
         raise HTTPException(404, "Quiz not found")
@@ -71,7 +75,7 @@ async def get_quiz(quiz_id: EntityId, db: Db) -> Quiz:
 
 @router.put("/{quiz_id}", response_model=QuizView)
 async def update_quiz(quiz_id: EntityId, data: QuizInput, db: Db) -> Quiz:
-    quiz = await load_quiz(db, quiz_id, lock=True)
+    quiz = await load_quiz(db, quiz_id, lock="update")
     # Clear the previous key before a different option becomes correct.
     for question in quiz.questions:
         for option in question.options:
