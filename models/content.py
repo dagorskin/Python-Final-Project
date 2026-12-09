@@ -60,9 +60,21 @@ class Lesson(Base):
 
 class Quiz(Base):
     __tablename__ = "quizzes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["owner_id", "course_id"],
+            ["enrollments.user_id", "enrollments.course_id"],
+            match="FULL",
+            ondelete="CASCADE",
+        ),
+        Index("ix_quizzes_owner_id_course_id", "owner_id", "course_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(255))
+    # Both fields are NULL for quizzes in the administrator's catalog.
+    owner_id: Mapped[int | None]
+    course_id: Mapped[int | None]
 
     questions: Mapped[list[Question]] = relationship(
         back_populates="quiz",

@@ -17,11 +17,15 @@ router = APIRouter(
 
 
 async def load_quiz(
-    db: Db, quiz_id: int, *, lock: Literal["share", "update"] | None = None
+    db: Db,
+    quiz_id: int,
+    *,
+    owner_id: int | None = None,
+    lock: Literal["share", "update"] | None = None,
 ) -> Quiz:
     query = (
         select(Quiz)
-        .where(Quiz.id == quiz_id)
+        .where(Quiz.id == quiz_id, Quiz.owner_id == owner_id)
         .options(selectinload(Quiz.questions).selectinload(Question.options))
     )
     if lock:
@@ -56,7 +60,8 @@ def set_content(quiz: Quiz, data: QuizInput) -> None:
 
 @router.get("", response_model=list[QuizSummary])
 async def list_quizzes(db: Db) -> list[Quiz]:
-    return list(await db.scalars(select(Quiz).order_by(Quiz.id)))
+    query = select(Quiz).where(Quiz.owner_id.is_(None)).order_by(Quiz.id)
+    return list(await db.scalars(query))
 
 
 @router.post("", response_model=QuizView, status_code=201)
@@ -96,7 +101,11 @@ async def update_quiz(quiz_id: EntityId, data: QuizInput, db: Db) -> Quiz:
 
 @router.delete("/{quiz_id}", status_code=204)
 async def delete_quiz(quiz_id: EntityId, db: Db) -> Response:
-    quiz = await db.get(Quiz, quiz_id, with_for_update=True)
+    quiz = await db.scalar(
+        select(Quiz)
+        .where(Quiz.id == quiz_id, Quiz.owner_id.is_(None))
+        .with_for_update()
+    )
     if quiz is None:
         raise HTTPException(404, "Quiz not found")
     has_attempts = select(QuizAttempt.id).where(QuizAttempt.quiz_id == quiz_id).exists()

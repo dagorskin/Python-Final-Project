@@ -43,12 +43,16 @@ async def lesson_for_edit(
         .scalar_subquery()
     )
     # Lock quizzes before the lesson, in the same order as quiz deletion.
-    await db.execute(
+    quiz_ids = await db.scalars(
         select(Quiz.id)
-        .where(or_(Quiz.id == old_quiz_id, Quiz.id == new_quiz_id))
+        .where(
+            Quiz.owner_id.is_(None), or_(Quiz.id == old_quiz_id, Quiz.id == new_quiz_id)
+        )
         .order_by(Quiz.id)
         .with_for_update()
     )
+    if new_quiz_id is not None and new_quiz_id not in quiz_ids:
+        raise HTTPException(404, "Quiz not found")
     return await lesson_or_404(db, course_id, lesson_id, lock=True)
 
 
@@ -129,6 +133,14 @@ async def list_lessons(course_id: EntityId, db: Db) -> Sequence[Lesson]:
 @router.post("/{course_id}/lessons", response_model=LessonView, status_code=201)
 async def create_lesson(course_id: EntityId, data: LessonInput, db: Db) -> Lesson:
     await course_or_404(db, course_id, lock=True)
+    if data.quiz_id is not None:
+        quiz_id = await db.scalar(
+            select(Quiz.id)
+            .where(Quiz.id == data.quiz_id, Quiz.owner_id.is_(None))
+            .with_for_update(read=True)
+        )
+        if quiz_id is None:
+            raise HTTPException(404, "Quiz not found")
     lesson = Lesson(course_id=course_id, **data.model_dump())
     db.add(lesson)
     await save_lesson(db)
