@@ -14,6 +14,7 @@ from starlette.requests import Request
 from auth.routes import router as auth_router
 from catalog.admin_courses import router as admin_courses_router
 from catalog.admin_quizzes import router as admin_quizzes_router
+from catalog.ai_quizzes import router as ai_quizzes_router
 from catalog.attempts import router as attempts_router
 from catalog.dashboard import router as dashboard_router
 from catalog.routes import router as catalog_router
@@ -37,6 +38,7 @@ app.include_router(admin_quizzes_router)
 app.include_router(catalog_router)
 app.include_router(attempts_router)
 app.include_router(dashboard_router)
+app.include_router(ai_quizzes_router)
 
 
 @app.exception_handler(RequestValidationError)

@@ -30,6 +30,17 @@ class AttemptResult(BaseModel):
     score_percent: float
     passed: bool
 
+    @classmethod
+    def from_attempt(cls, attempt: QuizAttempt) -> AttemptResult:
+        return cls(
+            attempt_id=attempt.id,
+            quiz_id=attempt.quiz_id,
+            correct_count=attempt.correct_count,
+            question_count=attempt.question_count,
+            score_percent=attempt.score_percent,
+            passed=attempt.passed,
+        )
+
 
 def grade_attempt(quiz: Quiz, data: AttemptInput, user_id: int) -> QuizAttempt:
     if not quiz.questions:
@@ -88,11 +99,4 @@ async def submit_attempt(
     if attempt.passed:
         await mark_completed(db, user.id, lesson)
     await db.commit()
-    return AttemptResult(
-        attempt_id=attempt.id,
-        quiz_id=attempt.quiz_id,
-        correct_count=attempt.correct_count,
-        question_count=attempt.question_count,
-        score_percent=attempt.score_percent,
-        passed=attempt.passed,
-    )
+    return AttemptResult.from_attempt(attempt)

@@ -1,6 +1,6 @@
 x-app: &app
   build: .
-  environment:
+  environment: &db_connection
     DB_HOST: db
     DB_PORT: "5432"
     DB_NAME: ${DB_NAME:-learning_platform}
@@ -10,6 +10,11 @@ x-app: &app
 services:
   api:
     <<: *app
+    environment:
+      <<: *db_connection
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-gpt-4.1-mini}
+      AI_API_KEY: ${AI_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
