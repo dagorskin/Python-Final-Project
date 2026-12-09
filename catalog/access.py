@@ -32,17 +32,20 @@ async def available_lesson(
         raise HTTPException(status_code=403, detail="Course enrollment required")
 
     # A completed lesson stays available even if its position later changes.
-    if await db.get(LessonCompletion, (user_id, course_id, lesson_id)) is not None:
-        return lesson
     completed = exists().where(
         LessonCompletion.user_id == user_id,
         LessonCompletion.course_id == course_id,
-        LessonCompletion.lesson_id == Lesson.id,
     )
+    if await db.scalar(
+        select(completed.where(LessonCompletion.lesson_id == lesson_id))
+    ):
+        return lesson
     earlier_lesson = await db.scalar(
         select(Lesson.id)
         .where(
-            Lesson.course_id == course_id, Lesson.position < lesson.position, ~completed
+            Lesson.course_id == course_id,
+            Lesson.position < lesson.position,
+            ~completed.where(LessonCompletion.lesson_id == Lesson.id),
         )
         .limit(1)
     )
@@ -54,8 +57,21 @@ async def available_lesson(
 
 
 async def mark_completed(db: AsyncSession, user_id: int, lesson: Lesson) -> None:
+    completion = insert(LessonCompletion).values(
+        user_id=user_id,
+        course_id=lesson.course_id,
+        lesson_id=lesson.id,
+        title_at_completion=lesson.title,
+        content_at_completion=lesson.content,
+    )
+    # Only a legacy completion can acquire a snapshot on a subsequent confirmation.
     await db.execute(
-        insert(LessonCompletion)
-        .values(user_id=user_id, course_id=lesson.course_id, lesson_id=lesson.id)
-        .on_conflict_do_nothing(index_elements=["user_id", "course_id", "lesson_id"])
+        completion.on_conflict_do_update(
+            index_elements=["user_id", "course_id", "lesson_id"],
+            set_={
+                "title_at_completion": completion.excluded.title_at_completion,
+                "content_at_completion": completion.excluded.content_at_completion,
+            },
+            where=LessonCompletion.content_at_completion.is_(None),
+        )
     )

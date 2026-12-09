@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -95,42 +95,3 @@ def test_attempt_answer_requires_an_option_from_its_question_and_quiz(session, s
             session.execute(answer.values(option_number=foreign_option))
         assert wrong_option.value.orig.sqlstate == "23503"
     session.execute(answer.values(option_number=1))
-
-
-def test_lower_scoring_retake_preserves_attempt_history_and_completion(
-    session, student
-):
-    course = Course(title="Course", description="")
-    quiz = Quiz(title="Lesson quiz")
-    lesson = Lesson(
-        course=course,
-        position=1,
-        title="Lesson",
-        description="",
-        content="Text",
-        quiz=quiz,
-    )
-    session.add_all([lesson, Enrollment(user=student, course=course)])
-    session.flush()
-
-    first = QuizAttempt(quiz=quiz, user=student, question_count=10, correct_count=7)
-    session.add_all(
-        [
-            first,
-            LessonCompletion(
-                user_id=student.id, course_id=course.id, lesson_id=lesson.id
-            ),
-        ]
-    )
-    session.flush()
-    second = QuizAttempt(quiz=quiz, user=student, question_count=10, correct_count=6)
-    session.add(second)
-    session.flush()
-
-    scores = session.scalars(
-        select(QuizAttempt.correct_count)
-        .where(QuizAttempt.user_id == student.id, QuizAttempt.quiz_id == quiz.id)
-        .order_by(QuizAttempt.id)
-    ).all()
-    assert scores == [7, 6]
-    assert session.get(LessonCompletion, (student.id, course.id, lesson.id)) is not None

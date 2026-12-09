@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, delete
 import database
 from auth.make_admin import make_admin
 from main import app
-from models import User
+from models import Course, Quiz, QuizAttempt, User
 
 pytest_plugins = ("tests.compose_stack",)
 
@@ -137,3 +137,26 @@ def admin_headers(client, account_factory):
     response = client.post("/auth/login", json=credentials)
     assert response.status_code == 200
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def admin_create(client, admin_headers, db):
+    course_ids: list[int] = []
+    quiz_ids: list[int] = []
+
+    def create(path, data, expected=201):
+        response = client.post(path, headers=admin_headers, json=data)
+        if response.status_code == 201:
+            if path == "/admin/courses":
+                course_ids.append(response.json()["id"])
+            elif path == "/admin/quizzes":
+                quiz_ids.append(response.json()["id"])
+        assert response.status_code == expected, response.text
+        return response.json()
+
+    yield create
+
+    with db.begin() as conn:
+        conn.execute(delete(Course).where(Course.id.in_(course_ids)))
+        conn.execute(delete(QuizAttempt).where(QuizAttempt.quiz_id.in_(quiz_ids)))
+        conn.execute(delete(Quiz).where(Quiz.id.in_(quiz_ids)))

@@ -5,7 +5,8 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.routes import Db, require_admin
+from auth.routes import require_admin
+from database import Db
 from models import Course, Enrollment, Lesson, LessonCompletion, Quiz, QuizAttempt
 
 from .schemas import CourseInput, CourseView, EntityId, LessonInput, LessonView

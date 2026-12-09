@@ -4,8 +4,9 @@ from fastapi import APIRouter, Body, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
-from auth.routes import CurrentUser, Db
-from models import Course, Enrollment, Lesson, LessonCompletion, Quiz
+from auth.routes import CurrentUser
+from database import Db
+from models import Course, Enrollment, LessonCompletion, Quiz
 
 from .admin_quizzes import load_quiz, set_content
 from .ai_provider import generate_quiz
@@ -38,11 +39,14 @@ async def create_personal_quiz(
         raise HTTPException(403, "Course enrollment required")
 
     lessons = await db.execute(
-        select(Lesson.title, func.left(Lesson.content, 4000))
-        .select_from(LessonCompletion)
-        .join(LessonCompletion.lesson)
+        select(
+            LessonCompletion.title_at_completion,
+            func.left(LessonCompletion.content_at_completion, 4000),
+        )
         .where(
-            LessonCompletion.user_id == user_id, LessonCompletion.course_id == course_id
+            LessonCompletion.user_id == user_id,
+            LessonCompletion.course_id == course_id,
+            LessonCompletion.content_at_completion.is_not(None),
         )
         .order_by(
             LessonCompletion.completed_at.desc(), LessonCompletion.lesson_id.desc()
@@ -51,7 +55,9 @@ async def create_personal_quiz(
     )
     materials = [{"title": title, "content": content} for title, content in lessons]
     if not materials:
-        raise HTTPException(409, "Complete a lesson before generating a personal quiz")
+        raise HTTPException(
+            409, "Complete or reconfirm a lesson before generating a personal quiz"
+        )
     # Release the database connection while the model is generating questions.
     await db.commit()
     generated = await generate_quiz(materials, data.question_count)

@@ -1,14 +1,7 @@
 import pytest
-from sqlalchemy import delete, insert, select
+from sqlalchemy import insert, select
 
-from models import (
-    AttemptAnswer,
-    Course,
-    Enrollment,
-    LessonCompletion,
-    Quiz,
-    QuizAttempt,
-)
+from models import AttemptAnswer, Enrollment, LessonCompletion, QuizAttempt
 
 COURSES = "/admin/courses"
 QUIZZES = "/admin/quizzes"
@@ -30,29 +23,6 @@ def quiz_data(correct=(True, False, False), title="Проверка"):
         "title": title,
         "questions": [{"prompt": "Выберите ответ", "options": options}],
     }
-
-
-@pytest.fixture
-def create(client, admin_headers, db):
-    # Only delete resources created by this test, including on assertion failure.
-    courses, quizzes = [], []
-
-    def post(path, data, expected=201):
-        response = client.post(path, headers=admin_headers, json=data)
-        if response.status_code == 201:
-            if path == COURSES:
-                courses.append(response.json()["id"])
-            elif path == QUIZZES:
-                quizzes.append(response.json()["id"])
-        assert response.status_code == expected, response.text
-        return response.json()
-
-    yield post
-
-    with db.begin() as conn:
-        conn.execute(delete(Course).where(Course.id.in_(courses)))
-        conn.execute(delete(QuizAttempt).where(QuizAttempt.quiz_id.in_(quizzes)))
-        conn.execute(delete(Quiz).where(Quiz.id.in_(quizzes)))
 
 
 @pytest.fixture
@@ -82,8 +52,8 @@ def test_admin_access(client, student_headers, method, path, body):
     )
 
 
-def test_course_and_lesson_crud(client, create, admin_headers):
-    course = create(COURSES, COURSE)
+def test_course_and_lesson_crud(client, admin_create, admin_headers):
+    course = admin_create(COURSES, COURSE)
     course_url = f"{COURSES}/{course['id']}"
     lessons_url = f"{course_url}/lessons"
     assert course in client.get(COURSES, headers=admin_headers).json()
@@ -94,9 +64,9 @@ def test_course_and_lesson_crud(client, create, admin_headers):
         == course | edited
     )
 
-    quiz = create(QUIZZES, quiz_data())
+    quiz = admin_create(QUIZZES, quiz_data())
     lesson_input = LESSON | {"quiz_id": quiz["id"]}
-    lesson = create(lessons_url, lesson_input)
+    lesson = admin_create(lessons_url, lesson_input)
     lesson_url = f"{lessons_url}/{lesson['id']}"
     assert client.get(lessons_url, headers=admin_headers).json() == [lesson]
     assert client.get(lesson_url, headers=admin_headers).json() == lesson
@@ -119,7 +89,7 @@ def test_course_and_lesson_crud(client, create, admin_headers):
         client.put(lesson_url, headers=admin_headers, json=edited_lesson).json()
         == lesson | edited_lesson
     )
-    other = create(COURSES, COURSE | {"title": "Другой курс"})
+    other = admin_create(COURSES, COURSE | {"title": "Другой курс"})
     wrong_course_url = f"{COURSES}/{other['id']}/lessons/{lesson['id']}"
     assert client.get(wrong_course_url, headers=admin_headers).status_code == 404
     assert client.delete(lesson_url, headers=admin_headers).status_code == 204
@@ -131,15 +101,31 @@ def test_course_and_lesson_crud(client, create, admin_headers):
     assert client.get(course_url, headers=admin_headers).status_code == 404
 
 
-def test_quiz_crud_and_validation(client, create, admin_headers):
+@pytest.mark.parametrize("invalid", [True, "2", 2.0, 0, 2_147_483_648])
+def test_lesson_rejects_invalid_integers(client, admin_create, admin_headers, invalid):
+    course = admin_create(COURSES, COURSE)
+    lessons_url = f"{COURSES}/{course['id']}/lessons"
+    lesson = admin_create(lessons_url, LESSON | {"quiz_id": None})
+    lesson_url = f"{lessons_url}/{lesson['id']}"
+    body = LESSON | {"title": "Новый урок", "position": invalid, "quiz_id": invalid}
+
+    for method, path in (("POST", lessons_url), ("PUT", lesson_url)):
+        response = client.request(method, path, headers=admin_headers, json=body)
+        assert response.status_code == 422, response.text
+        locations = {tuple(error["loc"]) for error in response.json()["detail"]}
+        assert locations == {("body", "position"), ("body", "quiz_id")}
+    assert client.get(lessons_url, headers=admin_headers).json() == [lesson]
+
+
+def test_quiz_crud_and_validation(client, admin_create, admin_headers):
     for invalid in (
         quiz_data((False, False)),
         quiz_data((True, True)),
         quiz_data((True,)),
         {"title": "Пусто", "questions": []},
     ):
-        create(QUIZZES, invalid, expected=422)
-    quiz = create(QUIZZES, quiz_data())
+        admin_create(QUIZZES, invalid, expected=422)
+    quiz = admin_create(QUIZZES, quiz_data())
     url = f"{QUIZZES}/{quiz['id']}"
     assert any(
         item["id"] == quiz["id"]
@@ -160,14 +146,32 @@ def test_quiz_crud_and_validation(client, create, admin_headers):
     assert client.get(url, headers=admin_headers).status_code == 404
 
 
+def test_quiz_rejects_duplicate_option_text(client, admin_create, admin_headers):
+    options = [
+        {"answer_text": "True", "is_correct": True},
+        {"answer_text": "true", "is_correct": False},
+    ]
+    body = {
+        "title": "Литералы",
+        "questions": [{"prompt": "Как записать истину в Python?", "options": options}],
+    }
+    quiz = admin_create(QUIZZES, body)
+    url = f"{QUIZZES}/{quiz['id']}"
+
+    options[1]["answer_text"] = " True "
+    admin_create(QUIZZES, body, expected=422)
+    assert client.put(url, headers=admin_headers, json=body).status_code == 422
+    assert client.get(url, headers=admin_headers).json() == quiz
+
+
 def test_catalog_and_quiz_for_enrolled_student(
-    client, create, student_headers, student, admin_headers, db
+    client, admin_create, student_headers, student, admin_headers, db
 ):
-    course = create(COURSES, COURSE)
-    quiz = create(QUIZZES, quiz_data())
+    course = admin_create(COURSES, COURSE)
+    quiz = admin_create(QUIZZES, quiz_data())
     lessons_url = f"{COURSES}/{course['id']}/lessons"
-    last = create(lessons_url, LESSON | {"position": 8, "quiz_id": quiz["id"]})
-    first = create(lessons_url, LESSON | {"position": 3})
+    last = admin_create(lessons_url, LESSON | {"position": 8, "quiz_id": quiz["id"]})
+    first = admin_create(lessons_url, LESSON | {"position": 3})
     assert course in client.get("/courses").json()
     detail = client.get(f"/courses/{course['id']}").json()
     assert detail["lessons"] == [
@@ -205,7 +209,7 @@ def test_catalog_and_quiz_for_enrolled_student(
         conn.execute(
             insert(LessonCompletion).values(**enrollment, lesson_id=last["id"])
         )
-    create(lessons_url, LESSON | {"position": 5, "title": "Добавленный урок"})
+    admin_create(lessons_url, LESSON | {"position": 5, "title": "Добавленный урок"})
     assert client.get(quiz_url, headers=student_headers).status_code == 200
     replaced_quiz = LESSON | {"position": last["position"], "quiz_id": None}
     assert (
@@ -225,9 +229,9 @@ def test_catalog_and_quiz_for_enrolled_student(
 
 
 def test_quiz_edit_preserves_recorded_answers(
-    client, create, admin_headers, student, db
+    client, admin_create, admin_headers, student, db
 ):
-    quiz = create(QUIZZES, quiz_data())
+    quiz = admin_create(QUIZZES, quiz_data())
     url = f"{QUIZZES}/{quiz['id']}"
     with db.begin() as conn:
         attempt_id = conn.scalar(

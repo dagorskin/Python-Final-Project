@@ -30,12 +30,8 @@ def parse_quiz(body: bytearray, question_count: int) -> QuizInput:
         prompts = {" ".join(q.prompt.casefold().split()) for q in quiz.questions}
         if len(quiz.questions) != question_count or len(prompts) != question_count:
             raise ValueError("Unexpected or duplicate questions")
-        for question in quiz.questions:
-            options = {
-                " ".join(o.answer_text.casefold().split()) for o in question.options
-            }
-            if len(question.options) > 4 or len(options) != len(question.options):
-                raise ValueError("Unexpected or duplicate options")
+        if any(len(question.options) > 4 for question in quiz.questions):
+            raise ValueError("Too many answer options")
     except ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError:
         raise HTTPException(502, "AI provider returned an invalid quiz") from None
     return quiz

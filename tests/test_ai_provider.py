@@ -90,6 +90,23 @@ def test_missing_openai_key_before_request(mock_provider, monkeypatch):
     assert exc.value.status_code == 503
 
 
+def test_generated_quiz_preserves_case_sensitive_answers(mock_provider):
+    data = {
+        "title": "Литералы",
+        "questions": [
+            {
+                "prompt": "Как записать истину в Python?",
+                "options": [
+                    {"answer_text": "True", "is_correct": True},
+                    {"answer_text": "true", "is_correct": False},
+                ],
+            }
+        ],
+    }
+    mock_provider(lambda request: httpx2.Response(200, json=completion(data)))
+    assert asyncio.run(ai_provider.generate_quiz([], 1)).model_dump() == data
+
+
 @pytest.mark.parametrize(
     ("case", "count"),
     [
@@ -107,7 +124,7 @@ def test_generated_quiz_is_validated(mock_provider, case, count):
     if case == "repeated_question":
         data["questions"].append(question)
     elif case == "repeated_option":
-        question["options"][1]["answer_text"] = "  СПИСОК  "
+        question["options"][1]["answer_text"] = "  Список  "
     elif case == "too_many_options":
         for extra in ("Строка", "Число", "Байт"):
             question["options"].append({"answer_text": extra, "is_correct": False})

@@ -20,7 +20,25 @@ def offline_client(api_app):
 def test_root(offline_client):
     response = offline_client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"message": "FastAPI is running"}
+    assert response.json() == {
+        "message": "FastAPI is running",
+        "catalog": "/courses",
+        "docs": "/docs",
+    }
+
+
+def test_browser_opens_course_catalog(client, admin_create):
+    course = admin_create(
+        "/admin/courses", {"title": "Python", "description": "Основы языка"}
+    )
+    response = client.get(
+        "/", headers={"Sec-Fetch-Mode": "navigate"}, follow_redirects=True
+    )
+    (redirect,) = response.history
+    assert redirect.status_code == 307
+    assert redirect.headers["location"] == "/courses"
+    assert response.status_code == 200
+    assert course in response.json()
 
 
 def test_database_health(client):
