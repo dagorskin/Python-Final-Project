@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -52,9 +52,19 @@ async def validation_error(
     return JSONResponse(status_code=422, content={"detail": details})
 
 
-@app.get("/")
-async def root() -> dict[str, str]:
-    return {"message": "FastAPI is running", "catalog": "/courses", "docs": "/docs"}
+@app.get(
+    "/",
+    response_model=dict[str, str],
+    responses={307: {"description": "Open the public course catalog in a browser"}},
+)
+async def root(request: Request) -> Response:
+    headers = {"Vary": "Sec-Fetch-Mode"}
+    if request.headers.get("sec-fetch-mode") == "navigate":
+        return RedirectResponse("/courses", headers=headers)
+    return JSONResponse(
+        {"message": "FastAPI is running", "catalog": "/courses", "docs": "/docs"},
+        headers=headers,
+    )
 
 
 @app.get("/health/db", responses={503: {"description": "Database unavailable"}})

@@ -146,6 +146,24 @@ def test_quiz_crud_and_validation(client, admin_create, admin_headers):
     assert client.get(url, headers=admin_headers).status_code == 404
 
 
+def test_quiz_rejects_duplicate_option_text(client, admin_create, admin_headers):
+    options = [
+        {"answer_text": "True", "is_correct": True},
+        {"answer_text": "true", "is_correct": False},
+    ]
+    body = {
+        "title": "Литералы",
+        "questions": [{"prompt": "Как записать истину в Python?", "options": options}],
+    }
+    quiz = admin_create(QUIZZES, body)
+    url = f"{QUIZZES}/{quiz['id']}"
+
+    options[1]["answer_text"] = " True "
+    admin_create(QUIZZES, body, expected=422)
+    assert client.put(url, headers=admin_headers, json=body).status_code == 422
+    assert client.get(url, headers=admin_headers).json() == quiz
+
+
 def test_catalog_and_quiz_for_enrolled_student(
     client, admin_create, student_headers, student, admin_headers, db
 ):

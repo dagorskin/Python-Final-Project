@@ -19,9 +19,12 @@ class QuestionInput(QuizInputModel):
     options: list[OptionInput] = Field(min_length=2)
 
     @model_validator(mode="after")
-    def one_correct_option(self) -> Self:
+    def validate_options(self) -> Self:
         if sum(option.is_correct for option in self.options) != 1:
             raise ValueError("Each question must have exactly one correct option")
+        texts = {option.answer_text.strip() for option in self.options}
+        if len(texts) != len(self.options):
+            raise ValueError("Answer options within a question must have distinct text")
         return self
 
 
