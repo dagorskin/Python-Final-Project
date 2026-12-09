@@ -18,7 +18,8 @@ INSTRUCTIONS = """Составь тренировочный тест на рус
 В текстах вопросов и вариантов не отмечай правильный ответ.
 Верни JSON вида {"title":"Название","questions":[{"prompt":"Вопрос",
 "options":[{"answer_text":"Ответ","is_correct":true},{"answer_text":"Другой ответ",
-"is_correct":false}]}]}. Число вопросов указано в поле question_count."""
+"is_correct":false}]}]}. Составь ровно question_count вопросов на весь тест,
+независимо от количества переданных уроков."""
 
 
 def parse_quiz(body: bytearray, question_count: int) -> QuizInput:
@@ -28,12 +29,13 @@ def parse_quiz(body: bytearray, question_count: int) -> QuizInput:
             raise ValueError("Incomplete generation")
         quiz = QuizInput.model_validate_json(choice["message"]["content"])
         prompts = {" ".join(q.prompt.casefold().split()) for q in quiz.questions}
-        if len(quiz.questions) != question_count or len(prompts) != question_count:
-            raise ValueError("Unexpected or duplicate questions")
+        if len(quiz.questions) < question_count or len(prompts) != len(quiz.questions):
+            raise ValueError("Too few or duplicate questions")
         if any(len(question.options) > 4 for question in quiz.questions):
             raise ValueError("Too many answer options")
     except ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError:
         raise HTTPException(502, "AI provider returned an invalid quiz") from None
+    quiz.questions = quiz.questions[:question_count]
     return quiz
 
 

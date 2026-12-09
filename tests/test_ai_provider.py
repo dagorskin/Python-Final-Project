@@ -73,6 +73,34 @@ def test_generate_quiz_sends_lesson_text_as_data(mock_provider, monkeypatch):
     assert result.model_dump() == quiz()
 
 
+def test_one_question_requested_for_two_lessons(mock_provider):
+    materials = [
+        {"title": "Коллекции", "content": "Список можно изменять, кортеж нельзя."},
+        {"title": "Длина", "content": "len возвращает целое число."},
+    ]
+    generated = quiz()
+    generated["questions"].append(
+        {
+            "prompt": "Какой тип возвращает len?",
+            "options": [
+                {"answer_text": "int", "is_correct": True},
+                {"answer_text": "str", "is_correct": False},
+            ],
+        }
+    )
+    calls = []
+
+    def respond(request):
+        message = json.loads(request.content)["messages"][-1]
+        calls.append(json.loads(message["content"]))
+        return httpx2.Response(200, json=completion(generated))
+
+    mock_provider(respond)
+    result = asyncio.run(ai_provider.generate_quiz(materials, 1))
+    assert calls == [{"question_count": 1, "lessons": materials}]
+    assert result.model_dump() == quiz()
+
+
 def test_local_provider_needs_no_key(mock_provider):
     def respond(request):
         assert "Authorization" not in request.headers
@@ -112,6 +140,8 @@ def test_generated_quiz_preserves_case_sensitive_answers(mock_provider):
     [
         ("wrong_count", 2),
         ("repeated_question", 2),
+        ("repeated_question", 1),
+        ("invalid_extra_question", 1),
         ("repeated_option", 1),
         ("too_many_options", 1),
         ("no_correct_option", 1),
@@ -123,6 +153,8 @@ def test_generated_quiz_is_validated(mock_provider, case, count):
     question = data["questions"][0]
     if case == "repeated_question":
         data["questions"].append(question)
+    elif case == "invalid_extra_question":
+        data["questions"].append({"prompt": "Другой вопрос", "options": []})
     elif case == "repeated_option":
         question["options"][1]["answer_text"] = "  Список  "
     elif case == "too_many_options":
