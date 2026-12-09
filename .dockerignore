@@ -1,0 +1,12 @@
+*
+!pyproject.toml
+!uv.lock
+!main.py
+!database.py
+!alembic.ini
+!auth/
+!catalog/
+!models/
+!migrations/
+**/__pycache__/
+**/*.pyc
