@@ -175,9 +175,7 @@ docker compose exec api python -m auth.make_admin demo_admin
 
 Если порт 8000 занят, добавьте в `.env` строку `APP_PORT=8080`. В адресах для браузера и в командах `curl` ниже замените 8000 на 8080. Compose будет использовать выбранный порт и при последующих запусках.
 
-Если у вас уже есть база проекта на PostgreSQL 17, перед первым запуском новой версии выполните [перенос данных](#переход-с-postgresql-17).
-
-Из корня проекта запустите Compose. Когда PostgreSQL будет готов, сервис `migrate` выполнит `alembic upgrade head`. После успешного применения миграций запустится API.
+Из корня проекта запустите Compose. Когда PostgreSQL 18.7 будет готов, сервис `migrate` выполнит `alembic upgrade head`. После успешного применения миграций запустится API.
 
 ```bash
 docker compose up --build --wait
@@ -203,29 +201,13 @@ curl -i http://localhost:8000/health/db
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
+Проверить версию работающего сервера можно из терминала. Для образа из `compose.yaml` команда выведет `18.7`.
+
+```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW server_version"'
+```
+
 Команда `docker compose down` останавливает и удаляет контейнеры. Данные сохраняются в именованном томе `postgres18_data`, смонтированном в `/var/lib/postgresql`, и доступны при следующем запуске из того же проекта. Флаг `-v` у команды `down` удаляет и том с данными.
-
-### Переход с PostgreSQL 17
-
-Для базы приложения из `.env` перенос выполняется один раз. Начните с работающим контейнером PostgreSQL 17 и прежними настройками `DB_NAME`, `DB_USER` и `DB_PASSWORD`. Сначала остановите API и сделайте дамп в отдельном временном каталоге.
-
-```bash
-backup_dir=$(mktemp -d)
-docker compose stop api &&
-  docker compose exec -T db sh -ec 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$backup_dir/app.dump"
-```
-
-После успешного создания дампа запустите PostgreSQL 18.7 с новым томом, восстановите базу и только затем запустите Alembic и API. Выполните команды в том же терминале.
-
-```bash
-docker compose up --wait --no-deps db &&
-  docker compose exec -T db sh -ec 'exec pg_restore --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$backup_dir/app.dump" &&
-  docker compose up --build --wait
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SHOW server_version"'
-curl --fail http://localhost:8000/health/db
-```
-
-Исходный том `postgres_data` сохраняет базу на момент перехода. В PostgreSQL 18 каталог кластера внутри нового тома — `/var/lib/postgresql/18/docker`. [Документация официального образа](https://hub.docker.com/_/postgres)
 
 ## Локальный запуск
 
