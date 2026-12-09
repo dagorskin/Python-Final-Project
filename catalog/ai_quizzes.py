@@ -4,7 +4,8 @@ from fastapi import APIRouter, Body, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
-from auth.routes import CurrentUser, Db
+from auth.routes import CurrentUser
+from database import Db
 from models import Course, Enrollment, LessonCompletion, Quiz
 
 from .admin_quizzes import load_quiz, set_content

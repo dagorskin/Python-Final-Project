@@ -6,7 +6,7 @@ from sqlalchemy import ColumnElement, and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import get_session
+from database import Db
 from models import AuthSession, User
 
 from .schemas import (
@@ -20,7 +20,6 @@ from .schemas import (
 from .security import hash_password, issue_tokens, token_digest, verify_password
 
 router = APIRouter()
-Db = Annotated[AsyncSession, Depends(get_session)]
 Bearer = Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]
 
 

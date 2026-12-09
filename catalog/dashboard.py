@@ -4,7 +4,8 @@ from sqlalchemy import Numeric, and_, cast, func, select
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql import Subquery
 
-from auth.routes import CurrentUser, Db
+from auth.routes import CurrentUser
+from database import Db
 from models import Course, Enrollment, Lesson, LessonCompletion, QuizAttempt
 
 router = APIRouter(tags=["student"])
@@ -93,7 +94,7 @@ async def my_courses(db: Db, user: CurrentUser) -> list[CourseProgress]:
         if course_id not in courses:
             courses[course_id] = CourseProgress(course_id=course_id, title=title)
         course = courses[course_id]
-        if lesson_id is None:  # An enrolled course may still have no lessons.
+        if lesson_id is None:
             continue
         course.total_lessons += 1
         if done:

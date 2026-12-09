@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from auth.routes import CurrentUser, Db
+from auth.routes import CurrentUser
+from database import Db
 from models import AttemptAnswer, Quiz, QuizAttempt
 
 from .access import available_lesson, mark_completed

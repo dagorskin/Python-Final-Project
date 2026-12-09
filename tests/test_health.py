@@ -20,7 +20,11 @@ def offline_client(api_app):
 def test_root(offline_client):
     response = offline_client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"message": "FastAPI is running"}
+    assert response.json() == {
+        "message": "FastAPI is running",
+        "catalog": "/courses",
+        "docs": "/docs",
+    }
 
 
 def test_database_health(client):

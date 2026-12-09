@@ -2,44 +2,34 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 
 from catalog.quiz_schemas import QuizInput
-from models import Course, LessonCompletion, Quiz, QuizAttempt
+from models import LessonCompletion, Quiz
 
 
 @pytest.fixture
-def create_course(client, admin_headers, db):
-    ids = []
-
+def create_course(admin_create):
     def create(*titles):
-        response = client.post(
-            "/admin/courses",
-            headers=admin_headers,
-            json={"title": "Python", "description": "Практический курс"},
+        course = admin_create(
+            "/admin/courses", {"title": "Python", "description": "Практический курс"}
         )
-        assert response.status_code == 201, response.text
-        course_id = response.json()["id"]
-        ids.append(course_id)
+        course_id = course["id"]
         lessons = []
         for position, title in enumerate(titles, 1):
-            response = client.post(
+            lesson = admin_create(
                 f"/admin/courses/{course_id}/lessons",
-                headers=admin_headers,
-                json={
+                {
                     "title": title,
                     "content": f"Материал: {title}",
                     "description": "Аннотация",
                     "position": position,
                 },
             )
-            assert response.status_code == 201, response.text
-            lessons.append(response.json())
+            lessons.append(lesson)
         return course_id, lessons
 
-    yield create
-    with db.begin() as conn:
-        conn.execute(delete(Course).where(Course.id.in_(ids)))
+    return create
 
 
 @pytest.fixture
@@ -298,7 +288,7 @@ def test_legacy_completion_keeps_progress_and_waits_for_confirmation(
 
 
 @pytest.fixture
-def lesson_quiz(client, admin_headers, db):
+def lesson_quiz(admin_create):
     options = [
         {"answer_text": "int", "is_correct": True},
         {"answer_text": "str", "is_correct": False},
@@ -307,13 +297,7 @@ def lesson_quiz(client, admin_headers, db):
         "title": "Типы",
         "questions": [{"prompt": "Какой тип у 1?", "options": options}],
     }
-    response = client.post("/admin/quizzes", headers=admin_headers, json=data)
-    assert response.status_code == 201, response.text
-    quiz_id = response.json()["id"]
-    yield quiz_id
-    with db.begin() as conn:
-        conn.execute(delete(QuizAttempt).where(QuizAttempt.quiz_id == quiz_id))
-        conn.execute(delete(Quiz).where(Quiz.id == quiz_id))
+    return admin_create("/admin/quizzes", data)["id"]
 
 
 def test_quiz_lesson_material_is_saved_on_first_passing_attempt(

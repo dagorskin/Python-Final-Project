@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from auth.routes import Db, require_admin
+from auth.routes import require_admin
+from database import Db
 from models import AnswerOption, Question, Quiz, QuizAttempt
 
 from .quiz_schemas import QuizInput, QuizSummary, QuizView

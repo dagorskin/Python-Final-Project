@@ -1,14 +1,13 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.requests import Request
 
 from auth.routes import router as auth_router
@@ -18,7 +17,7 @@ from catalog.ai_quizzes import router as ai_quizzes_router
 from catalog.attempts import router as attempts_router
 from catalog.dashboard import router as dashboard_router
 from catalog.routes import router as catalog_router
-from database import create_database_engine, get_session
+from database import Db, create_database_engine
 
 
 @asynccontextmanager
@@ -31,7 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await engine.dispose()
 
 
-app = FastAPI(title="Final Project", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Учебная платформа", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(admin_courses_router)
 app.include_router(admin_quizzes_router)
@@ -55,13 +54,11 @@ async def validation_error(
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"message": "FastAPI is running"}
+    return {"message": "FastAPI is running", "catalog": "/courses", "docs": "/docs"}
 
 
 @app.get("/health/db", responses={503: {"description": "Database unavailable"}})
-async def database_health(
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> dict[str, str]:
+async def database_health(session: Db) -> dict[str, str]:
     try:
         async with asyncio.timeout(3):
             await session.execute(text("SELECT 1"))

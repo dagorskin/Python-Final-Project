@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
-from auth.routes import CurrentUser, Db
+from auth.routes import CurrentUser
+from database import Db
 from models import Course, Enrollment, Lesson, Quiz
 
 from .access import available_lesson, lock_course_for_study, mark_completed

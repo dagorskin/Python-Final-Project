@@ -1,28 +1,7 @@
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import select
 
-from models import Course, Quiz, QuizAttempt
-
-
-@pytest.fixture
-def admin_create(client, admin_headers, db):
-    courses, quizzes = [], []
-
-    def create(path, data):
-        response = client.post(path, headers=admin_headers, json=data)
-        assert response.status_code == 201, response.text
-        item = response.json()
-        if path == "/admin/courses":
-            courses.append(item["id"])
-        elif path == "/admin/quizzes":
-            quizzes.append(item["id"])
-        return item
-
-    yield create
-    with db.begin() as conn:
-        conn.execute(delete(Course).where(Course.id.in_(courses)))
-        conn.execute(delete(QuizAttempt).where(QuizAttempt.quiz_id.in_(quizzes)))
-        conn.execute(delete(Quiz).where(Quiz.id.in_(quizzes)))
+from models import QuizAttempt
 
 
 @pytest.fixture
@@ -152,7 +131,7 @@ def test_invalid_answers_leave_no_attempt(client, headers, unlocked_quiz):
 
 
 def test_grades_after_retakes_are_personal(
-    client, headers, unlocked_quiz, lessons, course, account_factory
+    client, headers, unlocked_quiz, lessons, course, account_factory, db
 ):
     first, last = lessons
     attempt_ids = set()
@@ -196,7 +175,13 @@ def test_grades_after_retakes_are_personal(
                 ],
             }
         ]
-    assert len(attempt_ids) == 3
+    with db.connect() as conn:
+        scores = conn.scalars(
+            select(QuizAttempt.correct_count)
+            .where(QuizAttempt.id.in_(attempt_ids))
+            .order_by(QuizAttempt.id)
+        ).all()
+    assert scores == [6, 7, 4]
 
     other = account_factory()
     assert client.post("/auth/register", json=other).status_code == 201
