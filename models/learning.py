@@ -10,6 +10,8 @@ from sqlalchemy import (
     Identity,
     Index,
     PrimaryKeyConstraint,
+    String,
+    Text,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -52,6 +54,10 @@ class LessonCompletion(Base):
             ["lessons.course_id", "lessons.id"],
             ondelete="CASCADE",
         ),
+        CheckConstraint(
+            "(title_at_completion IS NULL) = (content_at_completion IS NULL)",
+            name="complete_material_snapshot",
+        ),
     )
 
     user_id: Mapped[int] = mapped_column(primary_key=True)
@@ -60,6 +66,9 @@ class LessonCompletion(Base):
     completed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Both fields are unknown for completions recorded before migration 0004.
+    title_at_completion: Mapped[str | None] = mapped_column(String(255))
+    content_at_completion: Mapped[str | None] = mapped_column(Text)
 
     enrollment: Mapped[Enrollment] = relationship(back_populates="completions")
     lesson: Mapped[Lesson] = relationship(viewonly=True)

@@ -37,7 +37,7 @@ class CourseView(BaseModel):
 
 
 class LessonInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     title: Title
     description: NonEmptyText

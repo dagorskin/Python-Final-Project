@@ -131,6 +131,22 @@ def test_course_and_lesson_crud(client, create, admin_headers):
     assert client.get(course_url, headers=admin_headers).status_code == 404
 
 
+@pytest.mark.parametrize("invalid", [True, "2", 2.0, 0, 2_147_483_648])
+def test_lesson_rejects_invalid_integers(client, create, admin_headers, invalid):
+    course = create(COURSES, COURSE)
+    lessons_url = f"{COURSES}/{course['id']}/lessons"
+    lesson = create(lessons_url, LESSON | {"quiz_id": None})
+    lesson_url = f"{lessons_url}/{lesson['id']}"
+    body = LESSON | {"title": "Новый урок", "position": invalid, "quiz_id": invalid}
+
+    for method, path in (("POST", lessons_url), ("PUT", lesson_url)):
+        response = client.request(method, path, headers=admin_headers, json=body)
+        assert response.status_code == 422, response.text
+        locations = {tuple(error["loc"]) for error in response.json()["detail"]}
+        assert locations == {("body", "position"), ("body", "quiz_id")}
+    assert client.get(lessons_url, headers=admin_headers).json() == [lesson]
+
+
 def test_quiz_crud_and_validation(client, create, admin_headers):
     for invalid in (
         quiz_data((False, False)),
