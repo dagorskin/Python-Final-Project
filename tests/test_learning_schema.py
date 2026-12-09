@@ -1,9 +1,8 @@
-import os
 from collections.abc import Iterator
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, insert, select
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,16 +30,9 @@ def test_passing_score_uses_unrounded_percentage(correct, total, expected):
 
 
 @pytest.fixture
-def session() -> Iterator[Session]:
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Set TEST_DATABASE_URL to run against a migrated test database")
-    engine = create_engine(url)
-    try:
-        with Session(engine) as db:
-            yield db
-    finally:
-        engine.dispose()
+def session(db) -> Iterator[Session]:
+    with Session(db) as session:
+        yield session
 
 
 @pytest.fixture
