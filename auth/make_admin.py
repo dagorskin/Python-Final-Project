@@ -13,7 +13,7 @@ async def make_admin(login: str) -> None:
     try:
         async with async_sessionmaker(engine).begin() as session:
             user = await session.scalar(
-                select(User).where(User.login == login).with_for_update()
+                select(User).where(User.login == login.strip()).with_for_update()
             )
             if user is None:
                 raise SystemExit("Пользователь с таким логином не найден.")

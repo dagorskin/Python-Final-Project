@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import ColumnElement, and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import Db
 from models import AuthSession, User
+from models.identifiers import EntityId
 
 from .schemas import (
     ChangePasswordInput,
@@ -170,9 +171,7 @@ async def my_profile(user: CurrentUser) -> User:
     dependencies=[Depends(require_admin)],
     tags=["admin"],
 )
-async def user_profile(
-    user_id: Annotated[int, Path(ge=1, le=2_147_483_647)], db: Db
-) -> User:
+async def user_profile(user_id: EntityId, db: Db) -> User:
     user = await db.get(User, user_id)
     if user is None:
         raise HTTPException(

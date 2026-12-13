@@ -76,12 +76,13 @@ def test_admin_route_requires_elevated_role_and_new_login(client, student, accou
     url = f"/admin/users/{student['id']}"
     assert client.get(url).status_code == 401
     assert client.get(url, headers=headers).status_code == 403
-    asyncio.run(make_admin(account["login"]))
+    asyncio.run(make_admin(f"  {account['login']}  "))
     assert client.get(url, headers=headers).status_code == 401
     headers = bearer(login(client, account)["access_token"])
     response = client.get(url, headers=headers)
     assert response.status_code == 200
     assert response.json() == student | {"role": "admin"}
+    assert client.get(f"{url}.0", headers=headers).status_code == 422
 
 
 def test_refresh_rotates_both_tokens_once(client, student, account):
