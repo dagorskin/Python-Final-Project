@@ -101,6 +101,23 @@ def test_course_and_lesson_crud(client, admin_create, admin_headers):
     assert client.get(course_url, headers=admin_headers).status_code == 404
 
 
+def test_malformed_path_ids_cannot_change_a_course(client, admin_create, admin_headers):
+    course = admin_create(COURSES, COURSE)
+    course_id = course["id"]
+    edited = COURSE | {"title": "Другой курс"}
+    for invalid in (
+        f"{course_id}.0",
+        f"0_{course_id}",
+        f"+{course_id}",
+        f"%20{course_id}",
+    ):
+        assert client.get(f"/courses/{invalid}").status_code == 422
+        url = f"{COURSES}/{invalid}"
+        assert client.put(url, headers=admin_headers, json=edited).status_code == 422
+        assert client.delete(url, headers=admin_headers).status_code == 422
+    assert client.get(f"{COURSES}/{course_id}", headers=admin_headers).json() == course
+
+
 @pytest.mark.parametrize("invalid", [True, "2", 2.0, 0, 2_147_483_648])
 def test_lesson_rejects_invalid_integers(client, admin_create, admin_headers, invalid):
     course = admin_create(COURSES, COURSE)

@@ -1,6 +1,8 @@
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+
+from models.identifiers import EntityId
 
 
 def require_text(value: str) -> str:
@@ -9,7 +11,6 @@ def require_text(value: str) -> str:
     return value
 
 
-EntityId = Annotated[int, Field(ge=1, le=2_147_483_647)]
 Title = Annotated[
     str,
     StringConstraints(
